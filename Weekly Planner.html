@@ -62,6 +62,7 @@ th.t{color:var(--accent);font-weight:700}
 .prog{margin:0 0 16px;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
 .bar{flex:1;height:10px;border-radius:99px;background:var(--accent-soft);overflow:hidden}
 #barfill{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--camel));transition:width .4s}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 14px);z-index:20;max-width:92vw;background:#5e1530;color:#fff7ef;border:2px solid #c19a6b;padding:14px 18px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-weight:700;cursor:pointer}
 @media print{body{background:#fff}.nav,.hint{display:none}.scroll{overflow:visible}table{min-width:0}}
 </style>
 </head>
@@ -74,6 +75,7 @@ th.t{color:var(--accent);font-weight:700}
       <input type="date" id="pick" aria-label="Pick a week">
       <button id="today">This week</button>
       <button id="next" aria-label="Next week">Next</button>
+      <button id="remind">Reminders: Off</button>
       <button id="print">Print</button>
     </div>
   </header>
@@ -160,6 +162,14 @@ th.t{color:var(--accent);font-weight:700}
   document.getElementById('next').onclick=function(){shift(7)};
   document.getElementById('today').onclick=function(){start=mondayOf(new Date());build()};
   document.getElementById('print').onclick=function(){window.print()};
+  var remOn=!!store.__remind, fired={}, rb=document.getElementById('remind');
+  function rbLabel(){rb.textContent='Reminders: '+(remOn?'On':'Off')}
+  function toast(msg){var t=document.createElement('div');t.className='toast';t.textContent=msg;t.onclick=function(){t.remove()};document.body.appendChild(t);setTimeout(function(){t.remove()},20000)}
+  function beep(){try{var c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);g.gain.value=.15;o.frequency.value=880;o.start();setTimeout(function(){o.stop();c.close()},350)}catch(e){}}
+  function alertUser(h,txt){var m='In 10 minutes, '+label(h)+': '+txt;toast(m);beep();try{if(window.Notification&&Notification.permission==='granted'){new Notification('Coming up in 10 minutes',{body:m})}}catch(e){}}
+  function tick(){if(!remOn)return;var t=new Date(Date.now()+600000);if(t.getMinutes()>4)return;var h=t.getHours(),day=(t.getDay()+6)%7,wk=iso(mondayOf(t)),k=iso(t)+'-'+h;if(fired[k])return;var txt=store[wk+'|s-'+day+'-'+h];if(txt&&txt.trim()){fired[k]=1;alertUser(h,txt.trim())}}
+  rb.onclick=function(){remOn=!remOn;store.__remind=remOn;save();rbLabel();if(remOn){try{if(window.Notification&&Notification.permission==='default'){Notification.requestPermission()}}catch(e){}toast('Reminders on. Keep this page open so alerts can reach you.');beep()}};
+  rbLabel();setInterval(tick,20000);tick();
   document.getElementById('pick').onchange=function(e){
     if(e.target.value){var p=e.target.value.split("-");start=mondayOf(new Date(+p[0],+p[1]-1,+p[2]));build()}
   };
